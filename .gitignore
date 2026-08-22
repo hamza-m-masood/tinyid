@@ -12,3 +12,4 @@ config.yml
 # Go
 *.test
 *.out
+dev-orchestration-secret

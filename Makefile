@@ -1,4 +1,4 @@
-.PHONY: build run rp test tidy
+.PHONY: build run rp test tidy dev-secrets
 
 build:
 	go build -o bin/ ./cmd/...
@@ -14,3 +14,7 @@ test:
 
 tidy:
 	go mod tidy
+
+dev-secrets:
+	@echo dev-orchestration-secret > dev-orchestration-secret
+	@echo "wrote ./dev-orchestration-secret"
