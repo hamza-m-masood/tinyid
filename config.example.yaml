@@ -1,0 +1,24 @@
+issuer: http://goidc.goidc.svc.cluster.local:8080
+listen: ":8080"
+
+signing_key: /etc/goidc/key.pem # generated if absent
+
+access_token_ttl: 15m
+id_token_ttl: 15m
+code_ttl: 60s
+
+clients:
+  - id: orchestration
+    secret: changeme # omit entirely => public client, PKCE mandatory
+    audience: orchestration # NOT the same field as id
+    redirect_uris:
+      - http://localhost:8080/sso-callback
+    grant_types: [authorization_code, refresh_token]
+    scopes: [openid, profile]
+
+users:
+  - sub: 8f14e45f-ea6b-4a2f-9c1d-3b7c2e5a1d90
+    preferred_username: admin
+    email: admin@example.com
+    name: Admin User
+    password_hash: $2a$10$...

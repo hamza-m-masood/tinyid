@@ -1,0 +1,14 @@
+# Binaries
+/goidc
+/goidc-rp
+/bin/
+
+# Real config and keys — only the .example is committed
+config.yaml
+config.yml
+*.pem
+*.key
+
+# Go
+*.test
+*.out
