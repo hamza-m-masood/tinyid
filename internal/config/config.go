@@ -63,6 +63,10 @@ func Load(path string) (*Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	err = validate(cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	return &cfg, nil
 }
