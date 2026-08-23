@@ -1,4 +1,4 @@
-.PHONY: build run rp test tidy dev-secrets
+.PHONY: build run rp vet test tidy dev-secrets
 
 build:
 	go build -o bin/ ./cmd/...
@@ -9,7 +9,10 @@ run:
 rp:
 	go run ./cmd/goidc-rp
 
-test:
+vet:
+	go vet ./...
+
+test: vet
 	go test ./...
 
 tidy:

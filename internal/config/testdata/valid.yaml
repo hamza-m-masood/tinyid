@@ -1,0 +1,26 @@
+issuer: http://localhost:9999
+listen: ":9999"
+signingKey: ./test-key.pem
+accessTokenTtl: 5m
+idTokenTtl: 5m
+codeTtl: 30s
+clients:
+  - id: c1
+    secretFile: ./testdata/c1-secret
+    audience: a1
+    redirectUris:
+      - http://localhost:9999/callback
+    grantTypes: [authorization_code, refresh_token]
+    scopes: [openid, profile]
+  - id: c2
+    audience: a2
+    redirectUris:
+      - http://localhost:9998/
+    grantTypes: [authorization_code]
+    scopes: [openid]
+users:
+  - sub: 11111111-1111-1111-1111-111111111111
+    preferredUsername: alice
+    email: alice@example.com
+    name: Alice Example
+    passwordHash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW"
