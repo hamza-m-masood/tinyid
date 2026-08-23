@@ -12,7 +12,7 @@ rp:
 vet:
 	go vet ./...
 
-test: vet
+test: vet dev-secrets
 	go test ./...
 
 tidy:

@@ -7,7 +7,7 @@ idTokenTtl: 5m
 codeTtl: 30s
 clients:
   - id: c1
-    secretFile: ./testdata/c1-secret
+    secretFile: ./c1-secret
     audience: a1
     redirectUris:
       - http://localhost:9999/callback

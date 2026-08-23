@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -159,3 +161,77 @@ func TestLoadRejects(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadResolvesSecrets covers the I/O half of Load: reading secretFile into
+// Secret, trimming it, and leaving public clients alone.
+func TestLoadResolvesSecrets(t *testing.T) {
+	cfg, err := Load("testdata/valid.yaml")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	c1 := client(t, cfg, "c1")
+	// testdata/c1-secret deliberately ends in a newline, as `echo x > file`
+	// and several Kubernetes Secret authoring paths produce.
+	if got, want := c1.Secret, "c1-secret-value"; got != want {
+		t.Errorf("c1.Secret = %q, want %q (trailing newline must be trimmed)", got, want)
+	}
+
+	// c2 is public: no secretFile, so Secret stays empty rather than becoming
+	// the contents of some default path.
+	c2 := client(t, cfg, "c2")
+	if c2.SecretFile != "" {
+		t.Errorf("c2.SecretFile = %q, want empty", c2.SecretFile)
+	}
+	if c2.Secret != "" {
+		t.Errorf("c2.Secret = %q, want empty for a public client", c2.Secret)
+	}
+}
+
+// A secretFile that cannot be read, or that is effectively blank, must fail
+// loudly. An empty secret would otherwise match an empty submitted secret.
+func TestLoadRejectsBadSecretFiles(t *testing.T) {
+	tests := []struct {
+		name     string
+		contents *string // nil means "do not create the file"
+		wantErr  string
+	}{
+		{"missing file", nil, "no such file"},
+		{"empty file", ptr(""), "is empty"},
+		{"whitespace only", ptr("   \n\t\n"), "is empty"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+
+			// A config whose secretFile is relative, to also exercise
+			// resolution against the config file's own directory.
+			if tc.contents != nil {
+				if err := os.WriteFile(filepath.Join(dir, "sec"), []byte(*tc.contents), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body, err := os.ReadFile("testdata/valid.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			body = []byte(strings.Replace(string(body), "./c1-secret", "./sec", 1))
+
+			cfgPath := filepath.Join(dir, "config.yaml")
+			if err := os.WriteFile(cfgPath, body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			cfg, err := Load(cfgPath)
+			if err == nil {
+				t.Fatalf("Load = %+v, want an error containing %q", cfg, tc.wantErr)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("error = %q, want it to contain %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func ptr(s string) *string { return &s }
