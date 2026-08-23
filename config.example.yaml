@@ -2,6 +2,10 @@
 #
 # Copy to config.yaml (gitignored) and edit. The values below are shaped for
 # local development; the in-cluster differences are noted per field.
+#
+# Keys are camelCase, matching the Camunda Helm values this provider sits
+# next to (publicIssuerUrl, issuerBackendUrl, authUrl, jwksUrl). Acronyms are
+# Title-cased rather than upper-cased: Url, Uri, Ttl — never URL, TTL.
 
 # The single source of truth for every URL goidc emits. Everything else is
 # built by concatenating onto this — never let a second copy of the host
@@ -20,11 +24,11 @@ listen: ":8080"
 #
 # In-cluster, mount this from a Secret. Two replicas each generating their own
 # key will sign tokens the other cannot verify.
-signing_key: ./dev-key.pem
+signingKey: ./dev-key.pem
 
-access_token_ttl: 15m
-id_token_ttl: 15m
-code_ttl: 60s
+accessTokenTtl: 15m
+idTokenTtl: 15m
+codeTtl: 60s
 
 clients:
   # Confidential client. This is Camunda's Orchestration Cluster on 8.8+,
@@ -36,7 +40,7 @@ clients:
     # the rest of this config. Absent entirely means a public client.
     #
     # Run `make dev-secrets` to create the file this points at.
-    secret_file: ./dev-orchestration-secret
+    secretFile: ./dev-orchestration-secret
 
     # The `aud` claim goidc stamps on access tokens for this client.
     #
@@ -45,10 +49,12 @@ clients:
     audience: orchestration
 
     # Exact-match only. No wildcards, no prefix matching.
-    redirect_uris:
+    redirectUris:
       - http://localhost:8080/sso-callback
 
-    grant_types: [authorization_code, refresh_token]
+    # Values here are protocol identifiers from RFC 6749 and stay snake_case —
+    # the camelCase rule applies to goidc's own keys, never to wire values.
+    grantTypes: [authorization_code, refresh_token]
     scopes: [openid, profile]
 
   # Public client — no secret, so PKCE is mandatory and the code exchange
@@ -56,26 +62,29 @@ clients:
   # Camunda's Console and Web Modeler UI are both this shape.
   - id: console
     audience: console
-    redirect_uris:
+    redirectUris:
       - http://localhost:8087/
-    grant_types: [authorization_code]
+    grantTypes: [authorization_code]
     scopes: [openid, profile, email]
 
 # Test users.
 #
-# Deliberately inline rather than behind a users_file: for a CI fixture these
+# Deliberately inline rather than behind a usersFile: for a CI fixture these
 # are throwaway credentials, not secrets. Revisit if that stops being true.
 users:
   # Stable opaque identifier, and the value that lands in the `sub` claim.
   # Never derive this from the username — usernames change, `sub` must not.
   - sub: 8f14e45f-ea6b-4a2f-9c1d-3b7c2e5a1d90
 
-    # Camunda's default usernameClaim. This is the value that goes in
+    # Camunda's default usernameClaim, and the value that goes in
     # orchestration.security.initialization.defaultRoles.admin.users.
-    preferred_username: admin
+    #
+    # NOTE: this config key is camelCase, but the claim goidc emits in tokens
+    # must stay `preferred_username` — that spelling is fixed by OIDC Core.
+    preferredUsername: admin
 
     email: admin@example.com
     name: Admin User
 
     # bcrypt. This hash is the password "password".
-    password_hash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW"
+    passwordHash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW"
