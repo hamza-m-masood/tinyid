@@ -9,12 +9,13 @@ import (
 )
 
 func main() {
-	configPtr := flag.String("config", "config.yaml", "Config file to configure goidc")
+	configPath := flag.String("config", "config.yaml", "path to the goidc configuration file")
 	flag.Parse()
-	cfg, err := config.Load(*configPtr)
+
+	cfg, err := config.Load(*configPath)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	server.Server(cfg)
+	log.Fatal(server.Run(cfg))
 }
