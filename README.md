@@ -1,6 +1,6 @@
 # goidc
 
-A lightweight, single-binary OpenID Connect (OIDC) Identity Provider written in Go with minimal dependencies, designed to authenticate Camunda 8 clusters (and any standard OIDC relying party) without Keycloak.
+A lightweight, single-binary, generic OpenID Connect (OIDC) Identity Provider written in Go with minimal dependencies. Works with any standard OIDC relying party, SPA, M2M API client, or Spring Security / Camunda 8 cluster.
 
 ## Features
 
@@ -8,8 +8,8 @@ A lightweight, single-binary OpenID Connect (OIDC) Identity Provider written in 
 - **Grants**:
   - `authorization_code` with PKCE (`S256`), single-use short-lived codes, confidential (`client_secret_basic`, `client_secret_post`) and public (`none`, mandatory PKCE) clients.
   - `refresh_token` (`offline_access`) with rotation, scope narrowing, and whole-family replay revocation (RFC 6749 §10.4).
-  - `client_credentials` M2M tokens for Zeebe clients and Connectors (no user `sub`, carries `client_id` and configured/requested `aud`).
-- **JWT Access Tokens (RFC 9068)**: signed RS256 JWTs with per-client `aud` (including multi-audience clients such as Web Modeler's split `clientApiAudience` / `publicApiAudience`), `preferred_username`, `email`, `groups`, custom `claims`, and multi-tenancy `tenantMappings`.
+  - `client_credentials` M2M tokens (no user `sub`, carries `client_id` and configured/requested `aud`).
+- **JWT Access Tokens (RFC 9068)**: signed RS256 JWTs with independent per-client `audience` / `audiences`, `preferred_username`, `email`, `groups`, arbitrary custom `claims`, and `tenantMappings`.
 - **Session & Token Lifecycle**: `/login` (constant-time bcrypt, per-IP rate limiting & per-username lockout), `/logout` (OIDC RP-Initiated Logout 1.0), `/userinfo`, `/revoke` (RFC 7009), `/introspect` (RFC 7662).
 - **Operations**: CORS on browser-callable endpoints, structured JSON request & audit logs, key rotation (`verificationKeys` or multi-PEM Secret), `/healthz` & `/readyz`, graceful `SIGINT`/`SIGTERM` shutdown, `--version` build info, and pluggable storage (`memory`, `sqlite`, `postgres`).
 
@@ -27,21 +27,57 @@ In another terminal, test end-to-end with the built-in relying party (`goidc-rp`
 # Headless login + ID token signature/nonce/issuer/aud verification + /userinfo:
 go run ./cmd/goidc-rp \
   -issuer http://localhost:8080 \
-  -client-id orchestration \
-  -client-secret dev-orchestration-secret \
-  -redirect-uri http://localhost:8080/sso-callback \
+  -client-id web-app \
+  -client-secret dev-client-secret \
+  -redirect-uri http://localhost:9090/callback \
   -scope "openid profile" \
   -username admin -password password
 
 # Or interactive browser mode (prints an authorize URL and listens on redirect-uri):
-go run ./cmd/goidc-rp -issuer http://localhost:8080 -client-id console -redirect-uri http://localhost:8087/
+go run ./cmd/goidc-rp -issuer http://localhost:8080 -client-id spa-app -redirect-uri http://localhost:8087/
 ```
 
-## Deploy goidc + Camunda 8 on Kubernetes
+## Deploying on Kubernetes (Helm)
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/goidc-key.pem
+kubectl create secret generic goidc-signing-key --from-file=signing-key.pem=/tmp/goidc-key.pem
+helm upgrade --install goidc ./deploy/helm/goidc \
+  --set signingKey.existingSecret=goidc-signing-key \
+  --set ingress.enabled=true \
+  --set ingress.host=goidc.example.com \
+  --set config.issuer=https://goidc.example.com
+```
+
+> **Replicas & persistence**: `deploy/helm/goidc` defaults to `replicaCount: 1`. Running >1 replica with in-memory or SQLite storage will fail intermittently when an auth code issued by pod A is redeemed on pod B. Set `config.storage.driver: postgres` (with a shared `signingKey.existingSecret`) before scaling past 1 replica.
+
+## Key Rotation & Multi-Tenancy
+
+- **Key rotation**: Place the new RSA PEM at `signingKey` and list the previous PEM path(s) in `verificationKeys` (or concatenate multiple PEM blocks in `signingKey`, active signer first). `goidc` signs exclusively with the active key while serving and verifying all keys in `/.well-known/jwks.json` until old tokens expire.
+- **Multi-tenancy mapping**: Add `tenantMappings` rules (`{claim, value, tenant}`) to map `groups`, `email`, `preferred_username`, or custom user `claims` into a `tenants` claim on access tokens, ID tokens, and `/userinfo`.
+
+## Endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /.well-known/openid-configuration` | OIDC Discovery 1.0 metadata |
+| `GET /.well-known/jwks.json` | Active + retiring public RSA keys (JWKS) |
+| `GET/POST /authorize` | Authorization endpoint (PKCE `S256`) |
+| `GET/POST /login` | HTML login form with bcrypt, IP rate limit & lockout |
+| `GET/POST /logout` | RP-initiated logout (`end_session_endpoint`) |
+| `POST /token` | `authorization_code`, `refresh_token`, `client_credentials` |
+| `GET/POST /userinfo` | Scoped OIDC UserInfo endpoint |
+| `POST /revoke` | Token revocation (RFC 7009) |
+| `POST /introspect` | Token introspection (RFC 7662) |
+| `GET /healthz`, `GET /readyz` | Liveness and readiness probes |
+
+---
+
+## Example Integration: Camunda 8
+
+`goidc` is completely generic, and includes an optional Helm values overlay (`deploy/helm/goidc/values-camunda.yaml`) for running against Camunda 8 clusters.
 
 ### Single-command cluster bring-up
-
-Create a shared RSA signing key + client secrets, install `goidc`, and install Camunda 8 pointing at it:
 
 ```bash
 ISSUER="https://goidc.example.com" \
@@ -55,6 +91,7 @@ sh -c '
     --from-literal=connectors-client-secret=change-me-connectors \
     --dry-run=client -o yaml | kubectl apply -f - &&
   helm upgrade --install goidc ./deploy/helm/goidc -n camunda \
+    -f ./deploy/helm/goidc/values-camunda.yaml \
     --set signingKey.existingSecret=goidc-signing-key \
     --set ingress.enabled=true \
     --set ingress.host="${ISSUER#https://}" \
@@ -65,9 +102,7 @@ sh -c '
 '
 ```
 
-> **Replicas & persistence**: `deploy/helm/goidc` defaults to `replicaCount: 1`. Running >1 replica with in-memory or SQLite storage will fail intermittently when an auth code issued by pod A is redeemed on pod B. Set `config.storage.driver: postgres` (with a shared `signingKey.existingSecret`) before scaling past 1 replica.
-
-### Camunda Helm Values — Orchestration Cluster Only (8.8+, M4)
+### Camunda Helm Values (Orchestration Cluster 8.8+)
 
 ```yaml
 global:
@@ -109,46 +144,21 @@ orchestration:
           clients: ["connectors"]
 ```
 
-### Camunda Helm Values — Full Six-Client Stack (M7)
-
-`deploy/helm/goidc/values.yaml` comes pre-configured with all six Camunda clients plus the M2M `connectors` client:
+### Full Six-Client Camunda Stack (`values-camunda.yaml`)
 
 | Client | Type | Redirect URI | Audience |
 |---|---|---|---|
 | `identity` | confidential | `<IDENTITY_URL>/auth/login-callback` | `identity` |
 | `orchestration` | confidential | `<OC_URL>/sso-callback` | `orchestration` |
 | `optimize` | confidential | `<OPTIMIZE_URL>/api/authentication/callback` | `optimize` |
-| `web-modeler-api` | confidential (`client_credentials`) | — | `web-modeler-public-api` (plus `orchestration`, `identity`, `console`) |
+| `web-modeler-api` | confidential (`client_credentials`) | — | `web-modeler-public-api` (+ `orchestration`, `identity`, `console`) |
 | `web-modeler` | **public** (PKCE required) | `<WEB_MODELER_URL>/login-callback` | `web-modeler-api` |
 | `console` | **public** (PKCE required) | `<CONSOLE_URL>/` | `console` |
 
-For Management Identity's first-run admin bootstrap, set `initialClaimName: camunda_admin` and `initialClaimValue: "true"` matching `users[].claims` in `values.yaml`. Note that Identity reads `initialClaimName`/`initialClaimValue` **only on first startup** and persists them in Postgres; changing them afterwards requires resetting Identity's database.
+For Management Identity's first-run admin bootstrap, configure `initialClaimName: camunda_admin` and `initialClaimValue: "true"` matching `users[].claims` in `values-camunda.yaml` (read only on first startup and persisted in Identity's Postgres).
 
-## Camunda Integration Findings & Caveats
+### Notes & Known Limitations
 
-- **Exact issuer match**: Spring Security compares the `iss` claim and discovery `issuer` byte-for-byte. No trailing slash, and `http` vs `https` must match everywhere.
-- **No split-horizon DNS**: `publicIssuerUrl` and `issuerBackendUrl` must resolve under one identical URL from both the user's browser and cluster pods.
-- **JWT access tokens with `aud`**: Camunda validates the **access token** against JWKS and rejects tokens missing the configured `aud` claim. Configure `audience` (and optional `audiences`) per client independently of `id`.
-- **Client authentication**: Camunda uses `client_secret_basic` by default (`client_secret_post` and `none` for public clients are also supported).
-- **Clock skew**: Keep cluster node clocks NTP-synced so short `exp`/`iat` checks don't fail.
-- **Known limitation — Single Logout**: Camunda [does not support OIDC front-channel single logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html#ThirdPartyContent). Calling `/logout` clears the user's `goidc` session (and redirects to an exact-matched `postLogoutRedirectUris` entry), but logging out of one Camunda component will not log the user out of other Camunda components.
-
-## Key Rotation & Multi-Tenancy
-
-- **Key rotation**: Place the new RSA PEM at `signingKey` and list the previous PEM path(s) in `verificationKeys` (or concatenate multiple PEM blocks in `signingKey`, active signer first). `goidc` signs exclusively with the active key while serving and verifying all keys in `/.well-known/jwks.json` until old tokens expire.
-- **Multi-tenancy mapping**: Add `tenantMappings` rules (`{claim, value, tenant}`) to map `groups`, `email`, `preferred_username`, or custom user `claims` into a `tenants` claim on access tokens, ID tokens, and `/userinfo`.
-
-## Endpoints
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /.well-known/openid-configuration` | OIDC Discovery 1.0 metadata |
-| `GET /.well-known/jwks.json` | Active + retiring public RSA keys (JWKS) |
-| `GET/POST /authorize` | Authorization endpoint (PKCE `S256`) |
-| `GET/POST /login` | HTML login form with bcrypt, IP rate limit & lockout |
-| `GET/POST /logout` | RP-initiated logout (`end_session_endpoint`) |
-| `POST /token` | `authorization_code`, `refresh_token`, `client_credentials` |
-| `GET/POST /userinfo` | Scoped OIDC UserInfo endpoint |
-| `POST /revoke` | Token revocation (RFC 7009) |
-| `POST /introspect` | Token introspection (RFC 7662) |
-| `GET /healthz`, `GET /readyz` | Liveness and readiness probes |
+- **Exact issuer match & no split-horizon DNS**: `publicIssuerUrl` and `issuerBackendUrl` must resolve under one identical canonical URL (no trailing slash, matching scheme) from both browser and cluster pods.
+- **JWT access token `aud`**: Resource servers validate the **access token** against JWKS and require a matching `aud` claim; configure `audience` (and optional `audiences`) per client independently of `id`.
+- **Single logout**: Camunda [does not support OIDC front-channel single logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html#ThirdPartyContent). `/logout` clears the `goidc` session, but logging out of one Camunda component will not log the user out of the others.
