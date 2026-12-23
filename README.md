@@ -1,6 +1,12 @@
-# tinyid
+<p align="center">
+  <img src="assets/tinyid.png" alt="tinyid mascot" width="180" />
+</p>
 
-A lightweight, single-binary, generic OpenID Connect (OIDC) Identity Provider written in Go with minimal dependencies. Works with any standard OIDC relying party, SPA, M2M API client, or Spring Security / Camunda 8 cluster.
+<h1 align="center">tinyid</h1>
+
+<p align="center">
+  A lightweight, single-binary, generic OpenID Connect (OIDC) Identity Provider written in Go with minimal dependencies. Works with any standard OIDC relying party, SPA, M2M API client, or Spring Security / Camunda 8 cluster.
+</p>
 
 ## Features
 

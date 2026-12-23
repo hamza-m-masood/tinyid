@@ -1,6 +1,7 @@
 apiVersion: v2
 name: tinyid
 description: Lightweight, single-binary OpenID Connect (OIDC) Identity Provider
+icon: https://raw.githubusercontent.com/hamza-m-masood/tinyid/main/assets/tinyid.png
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
