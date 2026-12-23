@@ -13,11 +13,11 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/storage"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/storage"
 )
 
-const sessionCookieName = "goidc_session"
+const sessionCookieName = "tinyid_session"
 
 // dummyBcryptHash runs on unknown usernames so failed login timing does not
 // reveal whether a username exists.
@@ -26,7 +26,7 @@ var dummyBcryptHash = []byte("$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec
 var (
 	loginTmpl = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in — goidc</title>
+<title>Sign in — tinyid</title>
 <style>body{font-family:system-ui,sans-serif;max-width:360px;margin:4rem auto;padding:0 1rem}
 label{display:block;margin:.75rem 0 .25rem}input{width:100%;padding:.5rem;box-sizing:border-box}
 button{margin-top:1rem;width:100%;padding:.6rem;cursor:pointer}.err{color:#b00020;margin:.5rem 0}</style>
@@ -40,7 +40,7 @@ button{margin-top:1rem;width:100%;padding:.6rem;cursor:pointer}.err{color:#b0002
 </form></body></html>`))
 
 	messageTmpl = template.Must(template.New("msg").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{{.Title}} — goidc</title>
+<html lang="en"><head><meta charset="utf-8"><title>{{.Title}} — tinyid</title>
 <style>body{font-family:system-ui,sans-serif;max-width:480px;margin:4rem auto;padding:0 1rem}</style>
 </head><body><h1>{{.Title}}</h1><p>{{.Body}}</p></body></html>`))
 )

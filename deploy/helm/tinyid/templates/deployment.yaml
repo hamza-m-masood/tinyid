@@ -1,18 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "goidc.fullname" . }}
+  name: {{ include "tinyid.fullname" . }}
   labels:
-    {{- include "goidc.labels" . | nindent 4 }}
+    {{- include "tinyid.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "goidc.labels" . | nindent 6 }}
+      {{- include "tinyid.labels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "goidc.labels" . | nindent 8 }}
+        {{- include "tinyid.labels" . | nindent 8 }}
       annotations:
         checksum/config: {{ toYaml .Values.config | sha256sum }}
     spec:
@@ -22,10 +22,10 @@ spec:
         runAsGroup: 65532
         fsGroup: 65532
       containers:
-        - name: goidc
+        - name: tinyid
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["-config", "/etc/goidc/config.yaml"]
+          args: ["-config", "/etc/tinyid/config.yaml"]
           ports:
             - name: http
               containerPort: 8080
@@ -48,26 +48,26 @@ spec:
               drop: ["ALL"]
           volumeMounts:
             - name: config
-              mountPath: /etc/goidc/config.yaml
+              mountPath: /etc/tinyid/config.yaml
               subPath: config.yaml
               readOnly: true
             - name: client-secrets
-              mountPath: /etc/goidc/secrets
+              mountPath: /etc/tinyid/secrets
               readOnly: true
             - name: signing-key
-              mountPath: /etc/goidc/keys
+              mountPath: /etc/tinyid/keys
               {{- if or .Values.signingKey.existingSecret .Values.signingKey.pem }}
               readOnly: true
               {{- end }}
             - name: data
-              mountPath: /var/lib/goidc
+              mountPath: /var/lib/tinyid
       volumes:
         - name: config
           configMap:
-            name: {{ include "goidc.fullname" . }}-config
+            name: {{ include "tinyid.fullname" . }}-config
         - name: client-secrets
           secret:
-            secretName: {{ .Values.clientSecrets.existingSecret | default (printf "%s-client-secrets" (include "goidc.fullname" .)) }}
+            secretName: {{ .Values.clientSecrets.existingSecret | default (printf "%s-client-secrets" (include "tinyid.fullname" .)) }}
         - name: signing-key
           {{- if .Values.signingKey.existingSecret }}
           secret:
@@ -77,7 +77,7 @@ spec:
                 path: signing-key.pem
           {{- else if .Values.signingKey.pem }}
           secret:
-            secretName: {{ include "goidc.fullname" . }}-signing-key
+            secretName: {{ include "tinyid.fullname" . }}-signing-key
             items:
               - key: {{ .Values.signingKey.existingSecretKey }}
                 path: signing-key.pem

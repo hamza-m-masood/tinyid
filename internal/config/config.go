@@ -114,7 +114,7 @@ func (c *Config) EffectiveSessionTTL() time.Duration {
 //
 // Load deliberately takes a path rather than choosing one. A relative path
 // baked in here would resolve against the process working directory, which
-// differs between `go run ./cmd/goidc` (repo root) and `go test` (package
+// differs between `go run ./cmd/tinyid` (repo root) and `go test` (package
 // directory). The caller decides.
 func Load(path string) (*Config, error) {
 	f, err := os.Open(path)
@@ -149,7 +149,7 @@ func Load(path string) (*Config, error) {
 // A relative secretFile is resolved against the directory containing the
 // config file, not the process working directory. That way a config file and
 // the secrets it points at travel together and load identically from any cwd,
-// which is what makes `go run ./cmd/goidc` and `go test ./internal/config`
+// which is what makes `go run ./cmd/tinyid` and `go test ./internal/config`
 // agree about the same example file.
 func resolveSecrets(cfg *Config, baseDir string) error {
 	var errs []error

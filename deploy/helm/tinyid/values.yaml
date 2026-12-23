@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/hamza-m-masood/goidc
+  repository: ghcr.io/hamza-m-masood/tinyid
   tag: latest
   pullPolicy: IfNotPresent
 
@@ -15,48 +15,48 @@ ingress:
   enabled: false
   className: ""
   annotations: {}
-  host: goidc.example.com
+  host: tinyid.example.com
   tls: []
 
 # OpenShift Route (alternative to Ingress).
 route:
   enabled: false
-  host: goidc.example.com
+  host: tinyid.example.com
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
 
 # Signing key Secret. Supply existingSecret (recommended) or inline pem so all
 # replicas share one RSA signing key. Leave both empty only for single-replica
-# ephemeral dev pods (auto-generated into /var/lib/goidc/signing-key.pem).
+# ephemeral dev pods (auto-generated into /etc/tinyid/keys/signing-key.pem).
 signingKey:
   existingSecret: ""
   existingSecretKey: signing-key.pem
   pem: ""
 
-# Client secrets mounted at /etc/goidc/secrets/<key>.
+# Client secrets mounted at /etc/tinyid/secrets/<key>.
 clientSecrets:
   existingSecret: ""
   values:
     web-app: change-me-web-app
     m2m-service: change-me-m2m-service
 
-# Raw goidc config.yaml content. Override issuer, clients, and users for your cluster.
+# Raw tinyid config.yaml content. Override issuer, clients, and users for your cluster.
 config:
-  issuer: https://goidc.example.com
+  issuer: https://tinyid.example.com
   listen: ":8080"
-  signingKey: /etc/goidc/keys/signing-key.pem
+  signingKey: /etc/tinyid/keys/signing-key.pem
   accessTokenTtl: 15m
   idTokenTtl: 15m
   codeTtl: 60s
   refreshTokenTtl: 24h
   storage:
     driver: sqlite
-    dsn: /var/lib/goidc/goidc.db
+    dsn: /var/lib/tinyid/tinyid.db
   clients:
     # Confidential browser client (authorization_code + refresh_token).
     - id: web-app
-      secretFile: /etc/goidc/secrets/web-app
+      secretFile: /etc/tinyid/secrets/web-app
       audience: web-api
       redirectUris:
         - https://app.example.com/callback
@@ -66,7 +66,7 @@ config:
       scopes: [openid, profile, email, groups, offline_access]
     # Machine-to-machine confidential client (client_credentials).
     - id: m2m-service
-      secretFile: /etc/goidc/secrets/m2m-service
+      secretFile: /etc/tinyid/secrets/m2m-service
       audience: web-api
       grantTypes: [client_credentials]
       scopes: [profile]

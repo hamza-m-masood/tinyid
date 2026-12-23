@@ -1,4 +1,4 @@
-# goidc
+# tinyid
 
 A lightweight, single-binary, generic OpenID Connect (OIDC) Identity Provider written in Go with minimal dependencies. Works with any standard OIDC relying party, SPA, M2M API client, or Spring Security / Camunda 8 cluster.
 
@@ -21,11 +21,11 @@ cp config.example.yaml config.yaml
 make run
 ```
 
-In another terminal, test end-to-end with the built-in relying party (`goidc-rp`):
+In another terminal, test end-to-end with the built-in relying party (`tinyid-rp`):
 
 ```bash
 # Headless login + ID token signature/nonce/issuer/aud verification + /userinfo:
-go run ./cmd/goidc-rp \
+go run ./cmd/tinyid-rp \
   -issuer http://localhost:8080 \
   -client-id web-app \
   -client-secret dev-client-secret \
@@ -34,26 +34,26 @@ go run ./cmd/goidc-rp \
   -username admin -password password
 
 # Or interactive browser mode (prints an authorize URL and listens on redirect-uri):
-go run ./cmd/goidc-rp -issuer http://localhost:8080 -client-id spa-app -redirect-uri http://localhost:8087/
+go run ./cmd/tinyid-rp -issuer http://localhost:8080 -client-id spa-app -redirect-uri http://localhost:8087/
 ```
 
 ## Deploying on Kubernetes (Helm)
 
 ```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/goidc-key.pem
-kubectl create secret generic goidc-signing-key --from-file=signing-key.pem=/tmp/goidc-key.pem
-helm upgrade --install goidc ./deploy/helm/goidc \
-  --set signingKey.existingSecret=goidc-signing-key \
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/tinyid-key.pem
+kubectl create secret generic tinyid-signing-key --from-file=signing-key.pem=/tmp/tinyid-key.pem
+helm upgrade --install tinyid ./deploy/helm/tinyid \
+  --set signingKey.existingSecret=tinyid-signing-key \
   --set ingress.enabled=true \
-  --set ingress.host=goidc.example.com \
-  --set config.issuer=https://goidc.example.com
+  --set ingress.host=tinyid.example.com \
+  --set config.issuer=https://tinyid.example.com
 ```
 
-> **Replicas & persistence**: `deploy/helm/goidc` defaults to `replicaCount: 1`. Running >1 replica with in-memory or SQLite storage will fail intermittently when an auth code issued by pod A is redeemed on pod B. Set `config.storage.driver: postgres` (with a shared `signingKey.existingSecret`) before scaling past 1 replica.
+> **Replicas & persistence**: `deploy/helm/tinyid` defaults to `replicaCount: 1`. Running >1 replica with in-memory or SQLite storage will fail intermittently when an auth code issued by pod A is redeemed on pod B. Set `config.storage.driver: postgres` (with a shared `signingKey.existingSecret`) before scaling past 1 replica.
 
 ## Key Rotation & Multi-Tenancy
 
-- **Key rotation**: Place the new RSA PEM at `signingKey` and list the previous PEM path(s) in `verificationKeys` (or concatenate multiple PEM blocks in `signingKey`, active signer first). `goidc` signs exclusively with the active key while serving and verifying all keys in `/.well-known/jwks.json` until old tokens expire.
+- **Key rotation**: Place the new RSA PEM at `signingKey` and list the previous PEM path(s) in `verificationKeys` (or concatenate multiple PEM blocks in `signingKey`, active signer first). `tinyid` signs exclusively with the active key while serving and verifying all keys in `/.well-known/jwks.json` until old tokens expire.
 - **Multi-tenancy mapping**: Add `tenantMappings` rules (`{claim, value, tenant}`) to map `groups`, `email`, `preferred_username`, or custom user `claims` into a `tenants` claim on access tokens, ID tokens, and `/userinfo`.
 
 ## Endpoints
@@ -75,24 +75,24 @@ helm upgrade --install goidc ./deploy/helm/goidc \
 
 ## Example Integration: Camunda 8
 
-`goidc` is completely generic, and includes an optional Helm values overlay (`deploy/helm/goidc/values-camunda.yaml`) for running against Camunda 8 clusters.
+`tinyid` is completely generic, and includes an optional Helm values overlay (`deploy/helm/tinyid/values-camunda.yaml`) for running against Camunda 8 clusters.
 
 ### Single-command cluster bring-up
 
 ```bash
-ISSUER="https://goidc.example.com" \
+ISSUER="https://tinyid.example.com" \
 OC_URL="https://camunda.example.com" \
 sh -c '
-  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/goidc-key.pem &&
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/tinyid-key.pem &&
   kubectl create namespace camunda --dry-run=client -o yaml | kubectl apply -f - &&
-  kubectl -n camunda create secret generic goidc-signing-key --from-file=signing-key.pem=/tmp/goidc-key.pem --dry-run=client -o yaml | kubectl apply -f - &&
+  kubectl -n camunda create secret generic tinyid-signing-key --from-file=signing-key.pem=/tmp/tinyid-key.pem --dry-run=client -o yaml | kubectl apply -f - &&
   kubectl -n camunda create secret generic oidc-credentials \
     --from-literal=orchestration-client-secret=change-me-orchestration \
     --from-literal=connectors-client-secret=change-me-connectors \
     --dry-run=client -o yaml | kubectl apply -f - &&
-  helm upgrade --install goidc ./deploy/helm/goidc -n camunda \
-    -f ./deploy/helm/goidc/values-camunda.yaml \
-    --set signingKey.existingSecret=goidc-signing-key \
+  helm upgrade --install tinyid ./deploy/helm/tinyid -n camunda \
+    -f ./deploy/helm/tinyid/values-camunda.yaml \
+    --set signingKey.existingSecret=tinyid-signing-key \
     --set ingress.enabled=true \
     --set ingress.host="${ISSUER#https://}" \
     --set config.issuer="${ISSUER}" \
@@ -113,11 +113,11 @@ global:
     auth:
       enabled: true
       type: "GENERIC"
-      publicIssuerUrl:  https://goidc.example.com
-      issuerBackendUrl: https://goidc.example.com
-      authUrl:          https://goidc.example.com/authorize
-      tokenUrl:         https://goidc.example.com/token
-      jwksUrl:          https://goidc.example.com/.well-known/jwks.json
+      publicIssuerUrl:  https://tinyid.example.com
+      issuerBackendUrl: https://tinyid.example.com
+      authUrl:          https://tinyid.example.com/authorize
+      tokenUrl:         https://tinyid.example.com/token
+      jwksUrl:          https://tinyid.example.com/.well-known/jwks.json
 identityKeycloak: { enabled: false }
 identity:         { enabled: false }
 optimize:         { enabled: false }
@@ -161,4 +161,4 @@ For Management Identity's first-run admin bootstrap, configure `initialClaimName
 
 - **Exact issuer match & no split-horizon DNS**: `publicIssuerUrl` and `issuerBackendUrl` must resolve under one identical canonical URL (no trailing slash, matching scheme) from both browser and cluster pods.
 - **JWT access token `aud`**: Resource servers validate the **access token** against JWKS and require a matching `aud` claim; configure `audience` (and optional `audiences`) per client independently of `id`.
-- **Single logout**: Camunda [does not support OIDC front-channel single logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html#ThirdPartyContent). `/logout` clears the `goidc` session, but logging out of one Camunda component will not log the user out of the others.
+- **Single logout**: Camunda [does not support OIDC front-channel single logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html#ThirdPartyContent). `/logout` clears the `tinyid` session, but logging out of one Camunda component will not log the user out of the others.

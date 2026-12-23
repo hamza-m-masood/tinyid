@@ -1,5 +1,5 @@
 apiVersion: v2
-name: goidc
+name: tinyid
 description: Lightweight, single-binary OpenID Connect (OIDC) Identity Provider
 type: application
 version: 0.1.0

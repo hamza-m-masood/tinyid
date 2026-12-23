@@ -2,14 +2,14 @@
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
-  name: {{ include "goidc.fullname" . }}
+  name: {{ include "tinyid.fullname" . }}
   labels:
-    {{- include "goidc.labels" . | nindent 4 }}
+    {{- include "tinyid.labels" . | nindent 4 }}
 spec:
   host: {{ .Values.route.host }}
   to:
     kind: Service
-    name: {{ include "goidc.fullname" . }}
+    name: {{ include "tinyid.fullname" . }}
   port:
     targetPort: http
   {{- with .Values.route.tls }}

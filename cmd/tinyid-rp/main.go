@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/hamza-m-masood/goidc/internal/rp"
+	"github.com/hamza-m-masood/tinyid/internal/rp"
 )
 
 func main() {

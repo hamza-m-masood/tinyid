@@ -1,11 +1,11 @@
-# goidc example configuration.
+# tinyid example configuration.
 #
 # Copy to config.yaml (gitignored) and edit. The values below are shaped for
 # local development; in-cluster differences are noted per field.
 #
 # Keys are camelCase with Title-cased acronyms (Url, Uri, Ttl).
 
-# The single source of truth for every URL goidc emits. Everything else is
+# The single source of truth for every URL tinyid emits. Everything else is
 # built by concatenating onto this.
 #
 # Compared BYTE-FOR-BYTE against the discovery document by strict OIDC clients,
@@ -37,7 +37,7 @@ clients:
     # Run `make dev-secrets` to create the file this points at.
     secretFile: ./dev-client-secret
 
-    # The `aud` claim goidc stamps on access tokens for this client.
+    # The `aud` claim tinyid stamps on access tokens for this client.
     # Modeled independently of `id` so resource servers can validate a distinct audience.
     audience: web-api
 

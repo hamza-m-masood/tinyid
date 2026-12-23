@@ -15,7 +15,7 @@ func TestStores(t *testing.T) {
 	}{
 		{"memory", func(t *testing.T) Store { return NewMemory() }},
 		{"sqlite", func(t *testing.T) Store {
-			s, err := NewSQL("sqlite", filepath.Join(t.TempDir(), "goidc.db"))
+			s, err := NewSQL("sqlite", filepath.Join(t.TempDir(), "tinyid.db"))
 			if err != nil {
 				t.Fatal(err)
 			}

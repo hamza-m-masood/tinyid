@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/storage"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/storage"
 )
 
 var errInvalidScope = errors.New("requested scope exceeds grant")
@@ -101,7 +101,7 @@ func (s *Server) authenticateClient(w http.ResponseWriter, r *http.Request, allo
 func (s *Server) failClientAuth(w http.ResponseWriter, r *http.Request, clientID string, hadBasic bool) {
 	s.audit(slog.LevelWarn, r, "token_error", "denied", clientID, "", "invalid_client")
 	if hadBasic {
-		w.Header().Set("WWW-Authenticate", `Basic realm="goidc"`)
+		w.Header().Set("WWW-Authenticate", `Basic realm="tinyid"`)
 	}
 	writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
 }

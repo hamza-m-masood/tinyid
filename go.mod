@@ -1,4 +1,4 @@
-module github.com/hamza-m-masood/goidc
+module github.com/hamza-m-masood/tinyid
 
 go 1.26.5
 

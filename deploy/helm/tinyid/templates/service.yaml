@@ -1,9 +1,9 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "goidc.fullname" . }}
+  name: {{ include "tinyid.fullname" . }}
   labels:
-    {{- include "goidc.labels" . | nindent 4 }}
+    {{- include "tinyid.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
   ports:
@@ -11,4 +11,4 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
   selector:
-    {{- include "goidc.labels" . | nindent 4 }}
+    {{- include "tinyid.labels" . | nindent 4 }}

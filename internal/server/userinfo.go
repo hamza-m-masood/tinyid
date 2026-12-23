@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/storage"
+	"github.com/hamza-m-masood/tinyid/internal/storage"
 )
 
 type jwtAccessClaims struct {

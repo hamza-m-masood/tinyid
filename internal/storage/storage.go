@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/config"
 )
 
 var (

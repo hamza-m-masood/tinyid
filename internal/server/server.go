@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/keys"
-	"github.com/hamza-m-masood/goidc/internal/storage"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/keys"
+	"github.com/hamza-m-masood/tinyid/internal/storage"
 )
 
 // Server wires all OIDC endpoints, storage, keys, and middleware.
@@ -140,7 +140,7 @@ func RunContext(ctx context.Context, cfg *config.Config) error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	s.logger.Info("goidc listening", "addr", ln.Addr().String(), "issuer", cfg.Issuer, "kid", s.keys.ActiveKID())
+	s.logger.Info("tinyid listening", "addr", ln.Addr().String(), "issuer", cfg.Issuer, "kid", s.keys.ActiveKID())
 
 	errCh := make(chan error, 1)
 	go func() {

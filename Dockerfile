@@ -15,14 +15,14 @@ ARG BUILD_DATE=unknown
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
-    -o /out/goidc ./cmd/goidc
+    -o /out/tinyid ./cmd/tinyid
 
 FROM gcr.io/distroless/static-debian12:nonroot
 
-COPY --from=build /out/goidc /goidc
+COPY --from=build /out/tinyid /tinyid
 
 USER 65532:65532
 EXPOSE 8080
 
-ENTRYPOINT ["/goidc"]
-CMD ["-config", "/etc/goidc/config.yaml"]
+ENTRYPOINT ["/tinyid"]
+CMD ["-config", "/etc/tinyid/config.yaml"]

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/server"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/server"
 )
 
 func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
@@ -27,7 +27,7 @@ func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
 		AccessTokenTTL: 15 * time.Minute,
 		IDTokenTTL:     15 * time.Minute,
 		CodeTTL:        time.Minute,
-		Storage:        config.StorageConfig{Driver: "sqlite", DSN: filepath.Join(dir, "goidc.db")},
+		Storage:        config.StorageConfig{Driver: "sqlite", DSN: filepath.Join(dir, "tinyid.db")},
 		Clients: []config.Client{
 			{
 				ID:           "web-app",

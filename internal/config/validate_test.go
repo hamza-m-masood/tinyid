@@ -12,7 +12,7 @@ import (
 // "valid" and "broken" is visible in the test, not buried in a file.
 func validConfig() Config {
 	return Config{
-		Issuer:         "https://goidc.example.com",
+		Issuer:         "https://tinyid.example.com",
 		Listen:         ":8080",
 		SigningKey:     "./key.pem",
 		AccessTokenTTL: 15 * time.Minute,

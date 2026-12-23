@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/config"
 )
 
 func testConfig(t *testing.T, issuer string) *config.Config {

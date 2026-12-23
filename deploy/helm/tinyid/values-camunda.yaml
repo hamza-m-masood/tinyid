@@ -1,10 +1,10 @@
-# Optional Helm values overlay configuring goidc for a full Camunda 8 stack
+# Optional Helm values overlay configuring tinyid for a full Camunda 8 stack
 # (all six UI/API clients plus the Connectors M2M client).
 #
 # Usage:
-#   helm upgrade --install goidc ./deploy/helm/goidc \
-#     -f ./deploy/helm/goidc/values-camunda.yaml \
-#     --set config.issuer=https://goidc.example.com
+#   helm upgrade --install tinyid ./deploy/helm/tinyid \
+#     -f ./deploy/helm/tinyid/values-camunda.yaml \
+#     --set config.issuer=https://tinyid.example.com
 
 clientSecrets:
   values:
@@ -19,7 +19,7 @@ clientSecrets:
 config:
   clients:
     - id: orchestration
-      secretFile: /etc/goidc/secrets/orchestration
+      secretFile: /etc/tinyid/secrets/orchestration
       audience: orchestration
       redirectUris:
         - https://camunda.example.com/sso-callback
@@ -28,26 +28,26 @@ config:
       grantTypes: [authorization_code, refresh_token, client_credentials]
       scopes: [openid, profile, email, groups, offline_access]
     - id: connectors
-      secretFile: /etc/goidc/secrets/connectors
+      secretFile: /etc/tinyid/secrets/connectors
       audience: orchestration
       grantTypes: [client_credentials]
       scopes: [profile]
     - id: identity
-      secretFile: /etc/goidc/secrets/identity
+      secretFile: /etc/tinyid/secrets/identity
       audience: identity
       redirectUris:
         - https://identity.example.com/auth/login-callback
       grantTypes: [authorization_code, refresh_token, client_credentials]
       scopes: [openid, profile, email, groups, offline_access]
     - id: optimize
-      secretFile: /etc/goidc/secrets/optimize
+      secretFile: /etc/tinyid/secrets/optimize
       audience: optimize
       redirectUris:
         - https://optimize.example.com/api/authentication/callback
       grantTypes: [authorization_code, refresh_token]
       scopes: [openid, profile, email, offline_access]
     - id: web-modeler-api
-      secretFile: /etc/goidc/secrets/web-modeler-api
+      secretFile: /etc/tinyid/secrets/web-modeler-api
       audience: web-modeler-public-api
       audiences: [orchestration, identity, console]
       grantTypes: [client_credentials]

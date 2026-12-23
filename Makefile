@@ -9,10 +9,10 @@ build:
 	go build -trimpath -ldflags="$(LDFLAGS)" -o bin/ ./cmd/...
 
 run:
-	go run ./cmd/goidc -config config.yaml
+	go run ./cmd/tinyid -config config.yaml
 
 rp:
-	go run ./cmd/goidc-rp
+	go run ./cmd/tinyid-rp
 
 vet:
 	go vet ./...
@@ -24,7 +24,7 @@ tidy:
 	go mod tidy
 
 docker:
-	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t goidc:$(VERSION) .
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t tinyid:$(VERSION) .
 
 dev-secrets:
 	@echo dev-client-secret > dev-client-secret

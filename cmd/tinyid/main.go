@@ -7,8 +7,8 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/server"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/server"
 )
 
 // Overridden at link time via -ldflags "-X main.version=... -X main.commit=... -X main.buildDate=...".
@@ -19,17 +19,17 @@ var (
 )
 
 func main() {
-	configPath := flag.String("config", "config.yaml", "path to the goidc configuration file")
+	configPath := flag.String("config", "config.yaml", "path to the tinyid configuration file")
 	showVersion := flag.Bool("version", false, "print version and build info and exit")
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("goidc %s (commit=%s, built=%s, go=%s)\n", version, commit, buildDate, runtime.Version())
+		fmt.Printf("tinyid %s (commit=%s, built=%s, go=%s)\n", version, commit, buildDate, runtime.Version())
 		return
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	logger.Info("starting goidc", "version", version, "commit", commit, "build_date", buildDate, "go", runtime.Version())
+	logger.Info("starting tinyid", "version", version, "commit", commit, "build_date", buildDate, "go", runtime.Version())
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {

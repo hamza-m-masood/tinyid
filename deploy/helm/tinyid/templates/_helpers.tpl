@@ -1,8 +1,8 @@
-{{- define "goidc.fullname" -}}
+{{- define "tinyid.fullname" -}}
 {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "goidc.labels" -}}
-app.kubernetes.io/name: goidc
+{{- define "tinyid.labels" -}}
+app.kubernetes.io/name: tinyid
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Grant types goidc understands.
+// Grant types tinyid understands.
 const (
 	GrantAuthorizationCode = "authorization_code"
 	GrantRefreshToken      = "refresh_token"

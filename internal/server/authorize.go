@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hamza-m-masood/goidc/internal/config"
-	"github.com/hamza-m-masood/goidc/internal/storage"
+	"github.com/hamza-m-masood/tinyid/internal/config"
+	"github.com/hamza-m-masood/tinyid/internal/storage"
 )
 
 // handleAuthorize implements RFC 6749 §4.1.1-4.1.2, RFC 7636 §4.3, and OIDC Core §3.1.2.

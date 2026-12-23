@@ -1,6 +1,6 @@
 # Binaries
-/goidc
-/goidc-rp
+/tinyid
+/tinyid-rp
 /bin/
 
 # Real config and keys — only the .example is committed
