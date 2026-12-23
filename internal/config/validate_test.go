@@ -19,10 +19,10 @@ func validConfig() Config {
 		IDTokenTTL:     15 * time.Minute,
 		CodeTTL:        time.Minute,
 		Clients: []Client{{
-			ID:           "orchestration",
+			ID:           "web-app",
 			SecretFile:   "./secret",
-			Audience:     "orchestration",
-			RedirectURIs: []string{"https://camunda.example.com/sso-callback"},
+			Audience:     "web-api",
+			RedirectURIs: []string{"https://app.example.com/callback"},
 			GrantTypes:   []string{GrantAuthorizationCode, GrantRefreshToken},
 			Scopes:       []string{scopeOpenID, "profile"},
 		}},

@@ -174,7 +174,7 @@ func validateClients(clients []Client) []error {
 		}
 
 		if c.Audience == "" {
-			errs = append(errs, fmt.Errorf("%s: audience is required; Camunda rejects tokens whose aud does not match the configured value", where))
+			errs = append(errs, fmt.Errorf("%s: audience is required; resource servers validate the aud claim on JWT access tokens", where))
 		}
 
 		errs = append(errs, validateGrantTypes(where, c)...)
@@ -300,7 +300,7 @@ func validateUsers(users []User) []error {
 		case u.PreferredUsername == "":
 			errs = append(errs, fmt.Errorf("%s: preferredUsername is required", where))
 		case dup:
-			errs = append(errs, fmt.Errorf("%s: duplicate preferredUsername, already used by users[%d]; Camunda maps roles by this claim, so a collision is an authorization bug", where, prev))
+			errs = append(errs, fmt.Errorf("%s: duplicate preferredUsername, already used by users[%d]; role mappings rely on this claim, so a collision is an authorization bug", where, prev))
 		default:
 			seenUsername[u.PreferredUsername] = i
 		}

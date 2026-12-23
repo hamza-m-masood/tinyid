@@ -15,7 +15,7 @@ import (
 
 func main() {
 	issuer := flag.String("issuer", "http://localhost:8080", "OIDC issuer URL")
-	clientID := flag.String("client-id", "orchestration", "client_id")
+	clientID := flag.String("client-id", "web-app", "client_id")
 	clientSecret := flag.String("client-secret", "", "client_secret (leave empty for public clients)")
 	redirectURI := flag.String("redirect-uri", "http://localhost:9090/callback", "registered redirect_uri")
 	scope := flag.String("scope", "openid profile", "space-separated scopes")

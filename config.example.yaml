@@ -1,29 +1,25 @@
 # goidc example configuration.
 #
 # Copy to config.yaml (gitignored) and edit. The values below are shaped for
-# local development; the in-cluster differences are noted per field.
+# local development; in-cluster differences are noted per field.
 #
-# Keys are camelCase, matching the Camunda Helm values this provider sits
-# next to (publicIssuerUrl, issuerBackendUrl, authUrl, jwksUrl). Acronyms are
-# Title-cased rather than upper-cased: Url, Uri, Ttl — never URL, TTL.
+# Keys are camelCase with Title-cased acronyms (Url, Uri, Ttl).
 
 # The single source of truth for every URL goidc emits. Everything else is
-# built by concatenating onto this — never let a second copy of the host
-# exist in this file.
+# built by concatenating onto this.
 #
-# Compared BYTE-FOR-BYTE against the discovery document by Spring Security,
+# Compared BYTE-FOR-BYTE against the discovery document by strict OIDC clients,
 # so: no trailing slash, and http vs https matters.
 #
 # In-cluster this must be reachable under one identical string from both the
-# user's browser and the Camunda pods. Split-horizon DNS is not supported.
+# user's browser and backend resource servers.
 issuer: http://localhost:8080
 
 listen: ":8080"
 
 # RSA signing key, generated on first start if absent.
 #
-# In-cluster, mount this from a Secret. Two replicas each generating their own
-# key will sign tokens the other cannot verify.
+# In-cluster, mount this from a Secret so every replica signs with the same key.
 signingKey: ./dev-key.pem
 
 accessTokenTtl: 15m
@@ -31,60 +27,44 @@ idTokenTtl: 15m
 codeTtl: 60s
 
 clients:
-  # Confidential client. This is Camunda's Orchestration Cluster on 8.8+,
-  # which speaks OIDC natively with Keycloak and Management Identity disabled.
-  - id: orchestration
+  # Confidential client (web app / backend resource server).
+  - id: web-app
 
     # Read from a file rather than sitting inline, so in-cluster the value
-    # comes from a mounted Secret and never lands in the ConfigMap alongside
-    # the rest of this config. Absent entirely means a public client.
+    # comes from a mounted Secret and never lands in the ConfigMap. Absent
+    # entirely means a public client.
     #
     # Run `make dev-secrets` to create the file this points at.
-    secretFile: ./dev-orchestration-secret
+    secretFile: ./dev-client-secret
 
     # The `aud` claim goidc stamps on access tokens for this client.
-    #
-    # Camunda treats audience as configuration independent of the client id.
-    # They are often equal — do not assume it, and do not collapse the fields.
-    audience: orchestration
+    # Modeled independently of `id` so resource servers can validate a distinct audience.
+    audience: web-api
 
     # Exact-match only. No wildcards, no prefix matching.
     redirectUris:
-      - http://localhost:8080/sso-callback
+      - http://localhost:9090/callback
 
-    # Values here are protocol identifiers from RFC 6749 and stay snake_case —
-    # the camelCase rule applies to goidc's own keys, never to wire values.
+    # Protocol identifiers from RFC 6749 stay snake_case.
     grantTypes: [authorization_code, refresh_token]
     scopes: [openid, profile]
 
-  # Public client — no secret, so PKCE is mandatory and the code exchange
-  # happens from the browser, which will need CORS on /token and /jwks.json.
-  # Camunda's Console and Web Modeler UI are both this shape.
-  - id: console
-    audience: console
+  # Public client (SPA / browser app) — no secret, so PKCE (S256) is mandatory
+  # and CORS is enabled on /token, /userinfo, discovery, and JWKS.
+  - id: spa-app
+    audience: spa-api
     redirectUris:
       - http://localhost:8087/
     grantTypes: [authorization_code]
     scopes: [openid, profile, email]
 
 # Test users.
-#
-# Deliberately inline rather than behind a usersFile: for a CI fixture these
-# are throwaway credentials, not secrets. Revisit if that stops being true.
 users:
-  # Stable opaque identifier, and the value that lands in the `sub` claim.
-  # Never derive this from the username — usernames change, `sub` must not.
+  # Stable opaque identifier for the `sub` claim (never derive from username).
   - sub: 8f14e45f-ea6b-4a2f-9c1d-3b7c2e5a1d90
-
-    # Camunda's default usernameClaim, and the value that goes in
-    # orchestration.security.initialization.defaultRoles.admin.users.
-    #
-    # NOTE: this config key is camelCase, but the claim goidc emits in tokens
-    # must stay `preferred_username` — that spelling is fixed by OIDC Core.
     preferredUsername: admin
-
     email: admin@example.com
     name: Admin User
 
-    # bcrypt. This hash is the password "password".
+    # bcrypt hash for the password "password".
     passwordHash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW"

@@ -51,24 +51,24 @@ func TestLoadExample(t *testing.T) {
 		t.Fatalf("len(Users) = %d, want %d", got, want)
 	}
 
-	orch := client(t, cfg, "orchestration")
-	if got, want := orch.Audience, "orchestration"; got != want {
-		t.Errorf("orchestration.Audience = %q, want %q", got, want)
+	web := client(t, cfg, "web-app")
+	if got, want := web.Audience, "web-api"; got != want {
+		t.Errorf("web-app.Audience = %q, want %q", got, want)
 	}
-	if got, want := orch.SecretFile, "./dev-orchestration-secret"; got != want {
-		t.Errorf("orchestration.SecretFile = %q, want %q", got, want)
+	if got, want := web.SecretFile, "./dev-client-secret"; got != want {
+		t.Errorf("web-app.SecretFile = %q, want %q", got, want)
 	}
-	if got, want := orch.RedirectURIs, []string{"http://localhost:8080/sso-callback"}; len(got) != 1 || got[0] != want[0] {
-		t.Errorf("orchestration.RedirectURIs = %v, want %v", got, want)
+	if got, want := web.RedirectURIs, []string{"http://localhost:9090/callback"}; len(got) != 1 || got[0] != want[0] {
+		t.Errorf("web-app.RedirectURIs = %v, want %v", got, want)
 	}
 
-	// console is the public client: no secret of any kind.
-	console := client(t, cfg, "console")
-	if console.SecretFile != "" {
-		t.Errorf("console.SecretFile = %q, want empty (public client)", console.SecretFile)
+	// spa-app is the public client: no secret of any kind.
+	spa := client(t, cfg, "spa-app")
+	if spa.SecretFile != "" {
+		t.Errorf("spa-app.SecretFile = %q, want empty (public client)", spa.SecretFile)
 	}
-	if console.Secret != "" {
-		t.Errorf("console.Secret = %q, want empty (public client)", console.Secret)
+	if spa.Secret != "" {
+		t.Errorf("spa-app.Secret = %q, want empty (public client)", spa.Secret)
 	}
 
 	if got, want := cfg.Users[0].PreferredUsername, "admin"; got != want {

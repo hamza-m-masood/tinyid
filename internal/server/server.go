@@ -82,7 +82,7 @@ func (s *Server) initCORS() {
 		return
 	}
 	// Default: allow origins of every registered client redirect URI so public
-	// browser clients (Console, Web Modeler UI) work without extra config.
+	// browser clients work without extra config.
 	for _, c := range s.cfg.Clients {
 		for _, raw := range c.RedirectURIs {
 			if u, err := url.Parse(raw); err == nil && u.Scheme != "" && u.Host != "" {

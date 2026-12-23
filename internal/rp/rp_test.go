@@ -30,17 +30,17 @@ func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
 		Storage:        config.StorageConfig{Driver: "sqlite", DSN: filepath.Join(dir, "goidc.db")},
 		Clients: []config.Client{
 			{
-				ID:           "orchestration",
+				ID:           "web-app",
 				SecretFile:   "dummy",
-				Secret:       "orch-secret",
-				Audience:     "orchestration",
+				Secret:       "web-secret",
+				Audience:     "web-api",
 				RedirectURIs: []string{"http://localhost:9090/callback"},
 				GrantTypes:   []string{config.GrantAuthorizationCode, config.GrantRefreshToken},
 				Scopes:       []string{"openid", "profile", "email", "offline_access"},
 			},
 			{
-				ID:           "console",
-				Audience:     "console",
+				ID:           "spa-app",
+				Audience:     "spa-api",
 				RedirectURIs: []string{"http://localhost:9091/"},
 				GrantTypes:   []string{config.GrantAuthorizationCode},
 				Scopes:       []string{"openid", "profile", "email"},
@@ -68,8 +68,8 @@ func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
 	// 1. Confidential client full flow + refresh token rotation.
 	conf := &Client{
 		Issuer:       ts.URL,
-		ClientID:     "orchestration",
-		ClientSecret: "orch-secret",
+		ClientID:     "web-app",
+		ClientSecret: "web-secret",
 		RedirectURI:  "http://localhost:9090/callback",
 		Scope:        "openid profile email offline_access",
 		HTTPClient:   ts.Client(),
@@ -94,7 +94,7 @@ func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
 	// 2. Public client full flow (no secret, mandatory PKCE).
 	pub := &Client{
 		Issuer:      ts.URL,
-		ClientID:    "console",
+		ClientID:    "spa-app",
 		RedirectURI: "http://localhost:9091/",
 		Scope:       "openid profile email",
 		HTTPClient:  ts.Client(),
@@ -103,7 +103,7 @@ func TestEndToEndConfidentialAndPublicClientsWithSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("public HeadlessFlow: %v", err)
 	}
-	if pubID["aud"] != "console" || pubUI["preferred_username"] != "admin" {
+	if pubID["aud"] != "spa-app" || pubUI["preferred_username"] != "admin" {
 		t.Errorf("unexpected public client claims: id=%+v ui=%+v", pubID, pubUI)
 	}
 }

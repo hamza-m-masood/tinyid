@@ -35,24 +35,24 @@ func testConfig(t *testing.T, issuer string) *config.Config {
 		},
 		TenantMappings: []config.TenantMapping{
 			{Claim: "groups", Value: "admins", Tenant: "tenant-a"},
-			{Claim: "camunda_role", Value: "owner", Tenant: "tenant-b"},
+			{Claim: "app_role", Value: "owner", Tenant: "tenant-b"},
 		},
 		Clients: []config.Client{
 			{
-				ID:                     "orch-client",
+				ID:                     "web-app",
 				SecretFile:             "dummy",
-				Secret:                 "orch-secret",
-				Audience:               "orch-api",
-				Audiences:              []string{"orch-public-api"},
-				RedirectURIs:           []string{"https://camunda.example.com/sso-callback"},
-				PostLogoutRedirectURIs: []string{"https://camunda.example.com/logged-out"},
+				Secret:                 "web-secret",
+				Audience:               "web-api",
+				Audiences:              []string{"web-public-api"},
+				RedirectURIs:           []string{"https://app.example.com/callback"},
+				PostLogoutRedirectURIs: []string{"https://app.example.com/logged-out"},
 				GrantTypes:             []string{config.GrantAuthorizationCode, config.GrantRefreshToken, config.GrantClientCredentials},
 				Scopes:                 []string{"openid", "profile", "email", "groups", "offline_access"},
 			},
 			{
-				ID:           "console-public",
-				Audience:     "console-api",
-				RedirectURIs: []string{"https://console.example.com/"},
+				ID:           "spa-app",
+				Audience:     "spa-api",
+				RedirectURIs: []string{"https://spa.example.com/"},
 				GrantTypes:   []string{config.GrantAuthorizationCode, config.GrantRefreshToken},
 				Scopes:       []string{"openid", "profile", "email", "offline_access"},
 			},
@@ -65,7 +65,7 @@ func testConfig(t *testing.T, issuer string) *config.Config {
 			// bcrypt hash for "password"
 			PasswordHash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW",
 			Groups:       []string{"admins", "dev"},
-			Claims:       map[string]any{"camunda_role": "owner"},
+			Claims:       map[string]any{"app_role": "owner"},
 		}},
 	}
 }
@@ -177,7 +177,7 @@ func TestAuthorizeValidationOrderAndErrors(t *testing.T) {
 	// Before redirect_uri is validated: HTML 400, no Location redirect.
 	for _, q := range []string{
 		"client_id=unknown&redirect_uri=https://evil.test/cb&response_type=code&scope=openid",
-		"client_id=orch-client&redirect_uri=https://camunda.example.com/sso-callback/extra&response_type=code&scope=openid",
+		"client_id=web-app&redirect_uri=https://app.example.com/callback/extra&response_type=code&scope=openid",
 	} {
 		rec := httptest.NewRecorder()
 		srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/authorize?"+q, nil))
@@ -192,10 +192,10 @@ func TestAuthorizeValidationOrderAndErrors(t *testing.T) {
 		query   string
 		wantErr string
 	}{
-		{"bad response_type", "client_id=orch-client&redirect_uri=https://camunda.example.com/sso-callback&response_type=token&scope=openid&state=s%201", "unsupported_response_type"},
-		{"missing openid scope", "client_id=orch-client&redirect_uri=https://camunda.example.com/sso-callback&response_type=code&scope=profile&state=s%201", "invalid_scope"},
-		{"public missing PKCE", "client_id=console-public&redirect_uri=https://console.example.com/&response_type=code&scope=openid&state=s%201", "invalid_request"},
-		{"plain PKCE rejected", "client_id=console-public&redirect_uri=https://console.example.com/&response_type=code&scope=openid&code_challenge=abc&code_challenge_method=plain&state=s%201", "invalid_request"},
+		{"bad response_type", "client_id=web-app&redirect_uri=https://app.example.com/callback&response_type=token&scope=openid&state=s%201", "unsupported_response_type"},
+		{"missing openid scope", "client_id=web-app&redirect_uri=https://app.example.com/callback&response_type=code&scope=profile&state=s%201", "invalid_scope"},
+		{"public missing PKCE", "client_id=spa-app&redirect_uri=https://spa.example.com/&response_type=code&scope=openid&state=s%201", "invalid_request"},
+		{"plain PKCE rejected", "client_id=spa-app&redirect_uri=https://spa.example.com/&response_type=code&scope=openid&code_challenge=abc&code_challenge_method=plain&state=s%201", "invalid_request"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,8 +222,8 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	// Unauthenticated /authorize redirects to /login with return_to.
 	verifier, challenge := pkcePair("a-very-long-cryptographically-random-pkce-code-verifier-123456")
 	authPath := "/authorize?" + url.Values{
-		"client_id":             {"orch-client"},
-		"redirect_uri":          {"https://camunda.example.com/sso-callback"},
+		"client_id":             {"web-app"},
+		"redirect_uri":          {"https://app.example.com/callback"},
 		"response_type":         {"code"},
 		"scope":                 {"openid profile email groups offline_access"},
 		"state":                 {"st-42"},
@@ -258,16 +258,16 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 		t.Fatalf("unexpected callback URL: %s", rec.Header().Get("Location"))
 	}
 
-	// Wrong PKCE verifier fails without letting the code be reused afterwards.
+	// Exchange authorization code with Basic auth and PKCE verifier.
 	tokForm := url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
-		"redirect_uri":  {"https://camunda.example.com/sso-callback"},
+		"redirect_uri":  {"https://app.example.com/callback"},
 		"code_verifier": {verifier},
 	}
 	tokReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(tokForm.Encode()))
 	tokReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	tokReq.SetBasicAuth("orch-client", "orch-secret")
+	tokReq.SetBasicAuth("web-app", "web-secret")
 	rec = httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, tokReq)
 	if rec.Code != http.StatusOK {
@@ -288,7 +288,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	// Code reuse must fail.
 	tokReq2 := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(tokForm.Encode()))
 	tokReq2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	tokReq2.SetBasicAuth("orch-client", "orch-secret")
+	tokReq2.SetBasicAuth("web-app", "web-secret")
 	rec2 := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec2, tokReq2)
 	if rec2.Code != http.StatusBadRequest {
@@ -300,12 +300,12 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	if err := srv.keys.VerifyJWT(tr.AccessToken, &atClaims); err != nil {
 		t.Fatalf("VerifyJWT(access_token): %v", err)
 	}
-	if atClaims["iss"] != iss || atClaims["preferred_username"] != "admin" || atClaims["email"] != "admin@example.com" || atClaims["camunda_role"] != "owner" {
+	if atClaims["iss"] != iss || atClaims["preferred_username"] != "admin" || atClaims["email"] != "admin@example.com" || atClaims["app_role"] != "owner" {
 		t.Errorf("unexpected access token claims: %+v", atClaims)
 	}
 	audList, ok := atClaims["aud"].([]any)
-	if !ok || len(audList) != 2 || audList[0] != "orch-api" {
-		t.Errorf("access token aud = %#v, want [orch-api orch-public-api]", atClaims["aud"])
+	if !ok || len(audList) != 2 || audList[0] != "web-api" {
+		t.Errorf("access token aud = %#v, want [web-api web-public-api]", atClaims["aud"])
 	}
 	tenants, _ := atClaims["tenants"].([]any)
 	if len(tenants) != 2 || tenants[0] != "tenant-a" || tenants[1] != "tenant-b" {
@@ -317,7 +317,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	if err := srv.keys.VerifyJWT(tr.IDToken, &idClaims); err != nil {
 		t.Fatalf("VerifyJWT(id_token): %v", err)
 	}
-	if idClaims["aud"] != "orch-client" || idClaims["nonce"] != "nc-99" || idClaims["auth_time"] == nil {
+	if idClaims["aud"] != "web-app" || idClaims["nonce"] != "nc-99" || idClaims["auth_time"] == nil {
 		t.Errorf("unexpected ID token claims: %+v", idClaims)
 	}
 
@@ -340,8 +340,8 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {tr.RefreshToken},
 		"scope":         {"openid admin_extra"},
-		"client_id":     {"orch-client"},
-		"client_secret": {"orch-secret"},
+		"client_id":     {"web-app"},
+		"client_secret": {"web-secret"},
 	}
 	rbRec := httptest.NewRecorder()
 	rbReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(refBadScope.Encode()))
@@ -355,8 +355,8 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {tr.RefreshToken},
 		"scope":         {"openid profile offline_access"},
-		"client_id":     {"orch-client"},
-		"client_secret": {"orch-secret"},
+		"client_id":     {"web-app"},
+		"client_secret": {"web-secret"},
 	}
 	rReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(refForm.Encode()))
 	rReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -379,7 +379,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	if replayRec.Code != http.StatusBadRequest {
 		t.Fatalf("replay status = %d, want 400", replayRec.Code)
 	}
-	nextForm := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tr2.RefreshToken}, "client_id": {"orch-client"}, "client_secret": {"orch-secret"}}
+	nextForm := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tr2.RefreshToken}, "client_id": {"web-app"}, "client_secret": {"web-secret"}}
 	nextReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(nextForm.Encode()))
 	nextReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	nextRec := httptest.NewRecorder()
@@ -392,7 +392,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	introForm := url.Values{"token": {tr.AccessToken}}
 	iReq := httptest.NewRequest(http.MethodPost, "/introspect", strings.NewReader(introForm.Encode()))
 	iReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	iReq.SetBasicAuth("orch-client", "orch-secret")
+	iReq.SetBasicAuth("web-app", "web-secret")
 	iRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(iRec, iReq)
 	if iRec.Code != http.StatusOK || !strings.Contains(iRec.Body.String(), `"active":true`) {
@@ -401,7 +401,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 
 	revReq := httptest.NewRequest(http.MethodPost, "/revoke", strings.NewReader(url.Values{"token": {tr.AccessToken}, "token_type_hint": {"access_token"}}.Encode()))
 	revReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	revReq.SetBasicAuth("orch-client", "orch-secret")
+	revReq.SetBasicAuth("web-app", "web-secret")
 	revRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(revRec, revReq)
 	if revRec.Code != http.StatusOK {
@@ -410,7 +410,7 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 
 	iReq2 := httptest.NewRequest(http.MethodPost, "/introspect", strings.NewReader(introForm.Encode()))
 	iReq2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	iReq2.SetBasicAuth("orch-client", "orch-secret")
+	iReq2.SetBasicAuth("web-app", "web-secret")
 	iRec2 := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(iRec2, iReq2)
 	if !strings.Contains(iRec2.Body.String(), `"active":false`) {
@@ -428,14 +428,14 @@ func TestAuthorizationCodeFlowRefreshReplayRevokeIntrospectLogout(t *testing.T) 
 	// RP-initiated logout clears session and redirects to registered post_logout_redirect_uri.
 	loURL := "/logout?" + url.Values{
 		"id_token_hint":            {tr.IDToken},
-		"post_logout_redirect_uri": {"https://camunda.example.com/logged-out"},
+		"post_logout_redirect_uri": {"https://app.example.com/logged-out"},
 		"state":                    {"bye"},
 	}.Encode()
 	loReq := httptest.NewRequest(http.MethodGet, loURL, nil)
 	loReq.AddCookie(cookie)
 	loRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(loRec, loReq)
-	if loRec.Code != http.StatusFound || loRec.Header().Get("Location") != "https://camunda.example.com/logged-out?state=bye" {
+	if loRec.Code != http.StatusFound || loRec.Header().Get("Location") != "https://app.example.com/logged-out?state=bye" {
 		t.Errorf("logout = %d %q", loRec.Code, loRec.Header().Get("Location"))
 	}
 
@@ -455,12 +455,12 @@ func TestClientCredentialsAndPublicClientCORS(t *testing.T) {
 	// client_credentials with specific audience selection (M5 + M7).
 	ccForm := url.Values{
 		"grant_type": {"client_credentials"},
-		"audience":   {"orch-public-api"},
+		"audience":   {"web-public-api"},
 		"scope":      {"profile"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(ccForm.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth("orch-client", "orch-secret")
+	req.SetBasicAuth("web-app", "web-secret")
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -478,17 +478,17 @@ func TestClientCredentialsAndPublicClientCORS(t *testing.T) {
 	if _, hasSub := claims["sub"]; hasSub {
 		t.Errorf("client_credentials access token must not have sub: %+v", claims)
 	}
-	if claims["client_id"] != "orch-client" || claims["aud"] != "orch-public-api" {
+	if claims["client_id"] != "web-app" || claims["aud"] != "web-public-api" {
 		t.Errorf("unexpected client_credentials claims: %+v", claims)
 	}
 
 	// CORS preflight for public client origin derived from redirectUris (M7).
 	for _, path := range []string{"/token", "/.well-known/jwks.json", "/.well-known/openid-configuration"} {
 		pre := httptest.NewRequest(http.MethodOptions, path, nil)
-		pre.Header.Set("Origin", "https://console.example.com")
+		pre.Header.Set("Origin", "https://spa.example.com")
 		preRec := httptest.NewRecorder()
 		srv.Handler().ServeHTTP(preRec, pre)
-		if preRec.Code != http.StatusNoContent || preRec.Header().Get("Access-Control-Allow-Origin") != "https://console.example.com" {
+		if preRec.Code != http.StatusNoContent || preRec.Header().Get("Access-Control-Allow-Origin") != "https://spa.example.com" {
 			t.Errorf("CORS OPTIONS %s = %d ACAO=%q", path, preRec.Code, preRec.Header().Get("Access-Control-Allow-Origin"))
 		}
 	}
@@ -497,8 +497,8 @@ func TestClientCredentialsAndPublicClientCORS(t *testing.T) {
 	cookie := loginCookie(t, srv, "admin", "password")
 	verifier, challenge := pkcePair("public-client-pkce-code-verifier-of-sufficient-length-987654321")
 	authReq := httptest.NewRequest(http.MethodGet, "/authorize?"+url.Values{
-		"client_id":             {"console-public"},
-		"redirect_uri":          {"https://console.example.com/"},
+		"client_id":             {"spa-app"},
+		"redirect_uri":          {"https://spa.example.com/"},
 		"response_type":         {"code"},
 		"scope":                 {"openid email"},
 		"code_challenge":        {challenge},
@@ -511,20 +511,20 @@ func TestClientCredentialsAndPublicClientCORS(t *testing.T) {
 
 	pubForm := url.Values{
 		"grant_type":    {"authorization_code"},
-		"client_id":     {"console-public"},
+		"client_id":     {"spa-app"},
 		"code":          {cb.Query().Get("code")},
-		"redirect_uri":  {"https://console.example.com/"},
+		"redirect_uri":  {"https://spa.example.com/"},
 		"code_verifier": {verifier},
 	}
 	pubReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(pubForm.Encode()))
 	pubReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	pubReq.Header.Set("Origin", "https://console.example.com")
+	pubReq.Header.Set("Origin", "https://spa.example.com")
 	pubRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(pubRec, pubReq)
 	if pubRec.Code != http.StatusOK {
 		t.Fatalf("public token = %d %s", pubRec.Code, pubRec.Body.String())
 	}
-	if pubRec.Header().Get("Access-Control-Allow-Origin") != "https://console.example.com" {
+	if pubRec.Header().Get("Access-Control-Allow-Origin") != "https://spa.example.com" {
 		t.Errorf("missing ACAO on /token response")
 	}
 }
@@ -571,7 +571,7 @@ func TestUserinfoScopeFilteringAndPKCEMismatch(t *testing.T) {
 	// 1. Bad PKCE verifier is rejected.
 	_, challenge := pkcePair("correct-pkce-verifier-string-longer-than-43-characters-12345")
 	authReq := httptest.NewRequest(http.MethodGet, "/authorize?"+url.Values{
-		"client_id": {"console-public"}, "redirect_uri": {"https://console.example.com/"},
+		"client_id": {"spa-app"}, "redirect_uri": {"https://spa.example.com/"},
 		"response_type": {"code"}, "scope": {"openid"},
 		"code_challenge": {challenge}, "code_challenge_method": {"S256"},
 	}.Encode(), nil)
@@ -581,8 +581,8 @@ func TestUserinfoScopeFilteringAndPKCEMismatch(t *testing.T) {
 	cb, _ := url.Parse(authRec.Header().Get("Location"))
 
 	badTok := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(url.Values{
-		"grant_type": {"authorization_code"}, "client_id": {"console-public"},
-		"code": {cb.Query().Get("code")}, "redirect_uri": {"https://console.example.com/"},
+		"grant_type": {"authorization_code"}, "client_id": {"spa-app"},
+		"code": {cb.Query().Get("code")}, "redirect_uri": {"https://spa.example.com/"},
 		"code_verifier": {"wrong-pkce-verifier-string-longer-than-43-characters-999999"},
 	}.Encode()))
 	badTok.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -595,7 +595,7 @@ func TestUserinfoScopeFilteringAndPKCEMismatch(t *testing.T) {
 	// 2. Request only "openid" scope -> /userinfo must NOT return email, name, or groups.
 	verifier, challenge2 := pkcePair("second-pkce-verifier-string-longer-than-43-characters-67890")
 	authReq2 := httptest.NewRequest(http.MethodGet, "/authorize?"+url.Values{
-		"client_id": {"console-public"}, "redirect_uri": {"https://console.example.com/"},
+		"client_id": {"spa-app"}, "redirect_uri": {"https://spa.example.com/"},
 		"response_type": {"code"}, "scope": {"openid"},
 		"code_challenge": {challenge2}, "code_challenge_method": {"S256"},
 	}.Encode(), nil)
@@ -605,8 +605,8 @@ func TestUserinfoScopeFilteringAndPKCEMismatch(t *testing.T) {
 	cb2, _ := url.Parse(authRec2.Header().Get("Location"))
 
 	tokReq := httptest.NewRequest(http.MethodPost, "/token", strings.NewReader(url.Values{
-		"grant_type": {"authorization_code"}, "client_id": {"console-public"},
-		"code": {cb2.Query().Get("code")}, "redirect_uri": {"https://console.example.com/"},
+		"grant_type": {"authorization_code"}, "client_id": {"spa-app"},
+		"code": {cb2.Query().Get("code")}, "redirect_uri": {"https://spa.example.com/"},
 		"code_verifier": {verifier},
 	}.Encode()))
 	tokReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")

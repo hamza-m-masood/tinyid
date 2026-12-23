@@ -27,5 +27,5 @@ docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t goidc:$(VERSION) .
 
 dev-secrets:
-	@echo dev-orchestration-secret > dev-orchestration-secret
-	@echo "wrote ./dev-orchestration-secret"
+	@echo dev-client-secret > dev-client-secret
+	@echo "wrote ./dev-client-secret"
