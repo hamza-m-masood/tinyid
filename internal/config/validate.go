@@ -34,6 +34,8 @@ func validate(cfg Config) error {
 	errs = append(errs, validateIssuer(cfg.Issuer)...)
 	errs = append(errs, validateListen(cfg.Listen)...)
 	errs = append(errs, validateRuntime(cfg)...)
+	errs = append(errs, validateStorage(cfg.Storage)...)
+	errs = append(errs, validateTenantMappings(cfg.TenantMappings)...)
 	errs = append(errs, validateClients(cfg.Clients)...)
 	errs = append(errs, validateUsers(cfg.Users)...)
 	return errors.Join(errs...)
@@ -106,6 +108,45 @@ func validateRuntime(cfg Config) []error {
 	if cfg.CodeTTL > maxCodeTTL {
 		errs = append(errs, fmt.Errorf("codeTtl %v exceeds the %v maximum recommended by RFC 6749 §4.1.2", cfg.CodeTTL, maxCodeTTL))
 	}
+	if cfg.RefreshTokenTTL < 0 {
+		errs = append(errs, fmt.Errorf("refreshTokenTtl must not be negative, got %v", cfg.RefreshTokenTTL))
+	}
+	if cfg.SessionTTL < 0 {
+		errs = append(errs, fmt.Errorf("sessionTtl must not be negative, got %v", cfg.SessionTTL))
+	}
+	if cfg.LoginRateLimit.MaxFailures < 0 {
+		errs = append(errs, fmt.Errorf("loginRateLimit.maxFailures must not be negative, got %d", cfg.LoginRateLimit.MaxFailures))
+	}
+	if cfg.LoginRateLimit.LockoutDuration < 0 {
+		errs = append(errs, fmt.Errorf("loginRateLimit.lockoutDuration must not be negative, got %v", cfg.LoginRateLimit.LockoutDuration))
+	}
+	if cfg.LoginRateLimit.IPRequestsPerMinute < 0 {
+		errs = append(errs, fmt.Errorf("loginRateLimit.ipRequestsPerMinute must not be negative, got %d", cfg.LoginRateLimit.IPRequestsPerMinute))
+	}
+	return errs
+}
+
+func validateStorage(s StorageConfig) []error {
+	switch s.Driver {
+	case "", "memory":
+		return nil
+	case "sqlite", "postgres":
+		if s.DSN == "" {
+			return []error{fmt.Errorf("storage.dsn is required when storage.driver is %q", s.Driver)}
+		}
+		return nil
+	default:
+		return []error{fmt.Errorf("storage.driver %q must be one of memory, sqlite, postgres", s.Driver)}
+	}
+}
+
+func validateTenantMappings(rules []TenantMapping) []error {
+	var errs []error
+	for i, r := range rules {
+		if r.Claim == "" || r.Value == "" || r.Tenant == "" {
+			errs = append(errs, fmt.Errorf("tenantMappings[%d]: claim, value, and tenant are all required", i))
+		}
+	}
 	return errs
 }
 
@@ -139,6 +180,7 @@ func validateClients(clients []Client) []error {
 		errs = append(errs, validateGrantTypes(where, c)...)
 		errs = append(errs, validateScopes(where, c)...)
 		errs = append(errs, validateRedirectURIs(where, c)...)
+		errs = append(errs, validateURIList(where, "postLogoutRedirectUris", c.PostLogoutRedirectURIs)...)
 	}
 	return errs
 }
@@ -200,12 +242,15 @@ func validateRedirectURIs(where string, c Client) []error {
 		// A client_credentials-only client never sees a browser.
 		return nil
 	}
+	return validateURIList(where, "redirectUris", c.RedirectURIs)
+}
 
+func validateURIList(where, field string, uris []string) []error {
 	var errs []error
 	seen := map[string]bool{}
 
-	for j, raw := range c.RedirectURIs {
-		at := fmt.Sprintf("%s: redirectUris[%d]", where, j)
+	for j, raw := range uris {
+		at := fmt.Sprintf("%s: %s[%d]", where, field, j)
 
 		if seen[raw] {
 			errs = append(errs, fmt.Errorf("%s: duplicate %q", at, raw))
@@ -266,8 +311,22 @@ func validateUsers(users []User) []error {
 		case !isBcryptHash(u.PasswordHash):
 			errs = append(errs, fmt.Errorf("%s: passwordHash does not look like a bcrypt hash; want a $2a$, $2b$ or $2y$ prefix", where))
 		}
+
+		for k := range u.Claims {
+			if isReservedClaim(k) {
+				errs = append(errs, fmt.Errorf("%s: custom claim %q conflicts with a reserved JWT claim", where, k))
+			}
+		}
 	}
 	return errs
+}
+
+func isReservedClaim(k string) bool {
+	switch k {
+	case "iss", "sub", "aud", "exp", "iat", "jti", "nonce", "auth_time", "client_id", "scope":
+		return true
+	}
+	return false
 }
 
 func isBcryptHash(h string) bool {

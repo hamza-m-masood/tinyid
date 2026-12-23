@@ -17,30 +17,93 @@ type Client struct {
 	// Secret is resolved by Load from SecretFile and is never read from YAML.
 	// The "-" tag means a `secret:` key in the config file is a hard error
 	// under strict decoding rather than a silent second input path.
-	Secret       string   `yaml:"-"`
-	Audience     string   `yaml:"audience"`
-	RedirectURIs []string `yaml:"redirectUris"`
-	GrantTypes   []string `yaml:"grantTypes"`
-	Scopes       []string `yaml:"scopes"`
+	Secret                 string   `yaml:"-"`
+	Audience               string   `yaml:"audience"`
+	Audiences              []string `yaml:"audiences"`
+	RedirectURIs           []string `yaml:"redirectUris"`
+	PostLogoutRedirectURIs []string `yaml:"postLogoutRedirectUris"`
+	GrantTypes             []string `yaml:"grantTypes"`
+	Scopes                 []string `yaml:"scopes"`
+}
+
+func (c Client) IsPublic() bool { return c.SecretFile == "" && c.Secret == "" }
+
+func (c Client) AllowedAudiences() []string {
+	out := []string{c.Audience}
+	for _, a := range c.Audiences {
+		if a != "" && a != c.Audience {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 type User struct {
-	Sub               string `yaml:"sub"`
-	PreferredUsername string `yaml:"preferredUsername"`
-	Email             string `yaml:"email"`
-	Name              string `yaml:"name"`
-	PasswordHash      string `yaml:"passwordHash"`
+	Sub               string         `yaml:"sub"`
+	PreferredUsername string         `yaml:"preferredUsername"`
+	Email             string         `yaml:"email"`
+	Name              string         `yaml:"name"`
+	PasswordHash      string         `yaml:"passwordHash"`
+	Groups            []string       `yaml:"groups"`
+	Claims            map[string]any `yaml:"claims"`
+}
+
+type StorageConfig struct {
+	Driver string `yaml:"driver"` // "memory" (default), "sqlite", or "postgres"
+	DSN    string `yaml:"dsn"`
+}
+
+type TenantMapping struct {
+	Claim  string `yaml:"claim"`
+	Value  string `yaml:"value"`
+	Tenant string `yaml:"tenant"`
+}
+
+type LoginRateLimitConfig struct {
+	MaxFailures         int           `yaml:"maxFailures"`
+	LockoutDuration     time.Duration `yaml:"lockoutDuration"`
+	IPRequestsPerMinute int           `yaml:"ipRequestsPerMinute"`
 }
 
 type Config struct {
-	Issuer         string        `yaml:"issuer"`
-	Listen         string        `yaml:"listen"`
-	SigningKey     string        `yaml:"signingKey"`
-	AccessTokenTTL time.Duration `yaml:"accessTokenTtl"`
-	IDTokenTTL     time.Duration `yaml:"idTokenTtl"`
-	CodeTTL        time.Duration `yaml:"codeTtl"`
-	Clients        []Client      `yaml:"clients"`
-	Users          []User        `yaml:"users"`
+	ConfigDir          string               `yaml:"-"`
+	Issuer             string               `yaml:"issuer"`
+	Listen             string               `yaml:"listen"`
+	SigningKey         string               `yaml:"signingKey"`
+	VerificationKeys   []string             `yaml:"verificationKeys"`
+	AccessTokenTTL     time.Duration        `yaml:"accessTokenTtl"`
+	IDTokenTTL         time.Duration        `yaml:"idTokenTtl"`
+	CodeTTL            time.Duration        `yaml:"codeTtl"`
+	RefreshTokenTTL    time.Duration        `yaml:"refreshTokenTtl"`
+	SessionTTL         time.Duration        `yaml:"sessionTtl"`
+	Storage            StorageConfig        `yaml:"storage"`
+	CORSAllowedOrigins []string             `yaml:"corsAllowedOrigins"`
+	TenantMappings     []TenantMapping      `yaml:"tenantMappings"`
+	LoginRateLimit     LoginRateLimitConfig `yaml:"loginRateLimit"`
+	Clients            []Client             `yaml:"clients"`
+	Users              []User               `yaml:"users"`
+}
+
+// ResolvePath resolves a relative path against the config file's directory.
+func (c *Config) ResolvePath(p string) string {
+	if p == "" || filepath.IsAbs(p) || c.ConfigDir == "" {
+		return p
+	}
+	return filepath.Join(c.ConfigDir, p)
+}
+
+func (c *Config) EffectiveRefreshTokenTTL() time.Duration {
+	if c.RefreshTokenTTL > 0 {
+		return c.RefreshTokenTTL
+	}
+	return 24 * time.Hour
+}
+
+func (c *Config) EffectiveSessionTTL() time.Duration {
+	if c.SessionTTL > 0 {
+		return c.SessionTTL
+	}
+	return 8 * time.Hour
 }
 
 // Load reads and decodes the configuration file at path.
@@ -73,7 +136,8 @@ func Load(path string) (*Config, error) {
 
 	// Secrets are read after validation so that validate stays a pure
 	// function of the decoded data: no disk, no ordering surprises.
-	if err := resolveSecrets(&cfg, filepath.Dir(path)); err != nil {
+	cfg.ConfigDir = filepath.Dir(path)
+	if err := resolveSecrets(&cfg, cfg.ConfigDir); err != nil {
 		return nil, err
 	}
 

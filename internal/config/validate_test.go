@@ -130,6 +130,14 @@ func TestValidateRejects(t *testing.T) {
 		}, "duplicate preferredUsername"},
 		{"missing password hash", func(c *Config) { c.Users[0].PasswordHash = "" }, "passwordHash is required"},
 		{"plaintext password", func(c *Config) { c.Users[0].PasswordHash = "hunter2" }, "does not look like a bcrypt hash"},
+		{"reserved custom claim", func(c *Config) { c.Users[0].Claims = map[string]any{"iss": "evil"} }, "reserved JWT claim"},
+
+		// Storage, logout URIs, tenant mappings, negative TTLs
+		{"unknown storage driver", func(c *Config) { c.Storage.Driver = "mysql" }, "storage.driver"},
+		{"sqlite without dsn", func(c *Config) { c.Storage.Driver = "sqlite" }, "storage.dsn is required"},
+		{"incomplete tenant mapping", func(c *Config) { c.TenantMappings = []TenantMapping{{Claim: "groups"}} }, "claim, value, and tenant"},
+		{"negative refresh ttl", func(c *Config) { c.RefreshTokenTTL = -time.Minute }, "refreshTokenTtl"},
+		{"relative post logout uri", func(c *Config) { c.Clients[0].PostLogoutRedirectURIs = []string{"/bye"} }, "postLogoutRedirectUris"},
 	}
 
 	for _, tc := range tests {
