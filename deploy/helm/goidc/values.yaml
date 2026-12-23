@@ -1,0 +1,115 @@
+# Single replica is required with in-memory or SQLite storage.
+# Set replicaCount > 1 only with storage.driver=postgres and a shared signingKey Secret.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/hamza-m-masood/goidc
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: goidc.example.com
+  tls: []
+
+# OpenShift Route (alternative to Ingress).
+route:
+  enabled: false
+  host: goidc.example.com
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+# Signing key Secret. Supply existingSecret (recommended) or inline pem so all
+# replicas share one RSA signing key. Leave both empty only for single-replica
+# ephemeral dev pods (auto-generated into /var/lib/goidc/signing-key.pem).
+signingKey:
+  existingSecret: ""
+  existingSecretKey: signing-key.pem
+  pem: ""
+
+# Client secrets mounted at /etc/goidc/secrets/<key>.
+clientSecrets:
+  existingSecret: ""
+  values:
+    orchestration: change-me-orchestration
+    connectors: change-me-connectors
+    identity: change-me-identity
+    optimize: change-me-optimize
+    web-modeler-api: change-me-web-modeler-api
+
+# Raw goidc config.yaml content. Override issuer and client redirectUris for your cluster.
+config:
+  issuer: https://goidc.example.com
+  listen: ":8080"
+  signingKey: /etc/goidc/keys/signing-key.pem
+  accessTokenTtl: 15m
+  idTokenTtl: 15m
+  codeTtl: 60s
+  refreshTokenTtl: 24h
+  storage:
+    driver: sqlite
+    dsn: /var/lib/goidc/goidc.db
+  clients:
+    - id: orchestration
+      secretFile: /etc/goidc/secrets/orchestration
+      audience: orchestration
+      redirectUris:
+        - https://camunda.example.com/sso-callback
+      postLogoutRedirectUris:
+        - https://camunda.example.com/
+      grantTypes: [authorization_code, refresh_token, client_credentials]
+      scopes: [openid, profile, email, groups, offline_access]
+    - id: connectors
+      secretFile: /etc/goidc/secrets/connectors
+      audience: orchestration
+      grantTypes: [client_credentials]
+      scopes: [profile]
+    - id: identity
+      secretFile: /etc/goidc/secrets/identity
+      audience: identity
+      redirectUris:
+        - https://identity.example.com/auth/login-callback
+      grantTypes: [authorization_code, refresh_token, client_credentials]
+      scopes: [openid, profile, email, groups, offline_access]
+    - id: optimize
+      secretFile: /etc/goidc/secrets/optimize
+      audience: optimize
+      redirectUris:
+        - https://optimize.example.com/api/authentication/callback
+      grantTypes: [authorization_code, refresh_token]
+      scopes: [openid, profile, email, offline_access]
+    - id: web-modeler-api
+      secretFile: /etc/goidc/secrets/web-modeler-api
+      audience: web-modeler-public-api
+      audiences: [orchestration, identity, console]
+      grantTypes: [client_credentials]
+      scopes: [profile]
+    - id: web-modeler
+      audience: web-modeler-api
+      redirectUris:
+        - https://modeler.example.com/login-callback
+      grantTypes: [authorization_code, refresh_token]
+      scopes: [openid, profile, email, offline_access]
+    - id: console
+      audience: console
+      redirectUris:
+        - https://console.example.com/
+      grantTypes: [authorization_code, refresh_token]
+      scopes: [openid, profile, email, offline_access]
+  users:
+    - sub: 8f14e45f-ea6b-4a2f-9c1d-3b7c2e5a1d90
+      preferredUsername: admin
+      email: admin@example.com
+      name: Admin User
+      # bcrypt hash for "password" — replace in non-dev environments.
+      passwordHash: "$2a$10$xT.lgf0egiBpaBOMQEhvp.83ZmFeu5lw0jj36k5Zeec841tUyvGEW"
+      groups: [admins]
+      claims:
+        camunda_admin: "true"

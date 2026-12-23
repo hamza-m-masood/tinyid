@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "goidc.fullname" . }}
+  labels:
+    {{- include "goidc.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "goidc.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "goidc.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+        - name: goidc
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["-config", "/etc/goidc/config.yaml"]
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/goidc/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            - name: client-secrets
+              mountPath: /etc/goidc/secrets
+              readOnly: true
+            - name: signing-key
+              mountPath: /etc/goidc/keys
+              {{- if or .Values.signingKey.existingSecret .Values.signingKey.pem }}
+              readOnly: true
+              {{- end }}
+            - name: data
+              mountPath: /var/lib/goidc
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "goidc.fullname" . }}-config
+        - name: client-secrets
+          secret:
+            secretName: {{ .Values.clientSecrets.existingSecret | default (printf "%s-client-secrets" (include "goidc.fullname" .)) }}
+        - name: signing-key
+          {{- if .Values.signingKey.existingSecret }}
+          secret:
+            secretName: {{ .Values.signingKey.existingSecret }}
+            items:
+              - key: {{ .Values.signingKey.existingSecretKey }}
+                path: signing-key.pem
+          {{- else if .Values.signingKey.pem }}
+          secret:
+            secretName: {{ include "goidc.fullname" . }}-signing-key
+            items:
+              - key: {{ .Values.signingKey.existingSecretKey }}
+                path: signing-key.pem
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: data
+          emptyDir: {}
